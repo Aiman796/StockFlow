@@ -1,0 +1,45 @@
+[{
+  "_id": {
+    "$oid": "6b2579dc0282dac79c503310"
+  },
+  "movementId": "MOV-1001",
+  "productSKU": "WM-101",
+  "warehouseId": "WH-01",
+  "movementType": "purchase",
+  "quantity": 50,
+  "reason": "New stock received from supplier",
+  "referenceId": "PO-1001",
+  "createdAt": {
+    "$date": "2026-12-18T16:00:00.000Z"
+  }
+},
+{
+  "_id": {
+    "$oid": "6b257a080282dac79c503312"
+  },
+  "movementId": "MOV-1002",
+  "productSKU": "WM-101",
+  "warehouseId": "WH-01",
+  "movementType": "sale",
+  "quantity": -2,
+  "reason": "Stock issued for customer order",
+  "referenceId": "ORD-1001",
+  "createdAt": {
+    "$date": "2026-12-18T17:00:00.000Z"
+  }
+},
+{
+  "_id": {
+    "$oid": "6b26dd3c3326c281da3ea1e3"
+  },
+  "movementId": "MOV-PO-1003-UH-103",
+  "productSKU": "UH-103",
+  "warehouseId": "WH-01",
+  "movementType": "purchase",
+  "quantity": 3,
+  "reason": "Stock received from supplier",
+  "referenceId": "PO-1003",
+  "createdAt": {
+    "$date": "2026-12-19T19:38:36.397Z"
+  }
+}]

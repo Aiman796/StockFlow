@@ -1,0 +1,42 @@
+[{
+  "_id": {
+    "$oid": "6b256bfc0282dac79c5032df"
+  },
+  "name": "Ali Ahmed",
+  "email": "ali@gmail.com",
+  "passwordHash": "hashed_password_123",
+  "role": "customer",
+  "phone": "03001234567",
+  "isActive": true,
+  "createdAt": {
+    "$date": "2026-12-18T10:00:00.000Z"
+  }
+},
+{
+  "_id": {
+    "$oid": "6b256c190282dac79c5032e1"
+  },
+  "name": "Sara Khan",
+  "email": "sara@gmail.com",
+  "passwordHash": "hashed_password_456",
+  "role": "customer",
+  "phone": "03009876543",
+  "isActive": true,
+  "createdAt": {
+    "$date": "2026-12-18T11:00:00.000Z"
+  }
+},
+{
+  "_id": {
+    "$oid": "6b256c2b0282dac79c5032e3"
+  },
+  "name": "Usman Malik",
+  "email": "usman@gmail.com",
+  "passwordHash": "hashed_password_789",
+  "role": "admin",
+  "phone": "03001112222",
+  "isActive": true,
+  "createdAt": {
+    "$date": "2026-12-18T12:00:00.000Z"
+  }
+}]

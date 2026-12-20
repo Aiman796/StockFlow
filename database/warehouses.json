@@ -1,0 +1,26 @@
+[{
+  "_id": {
+    "$oid": "6b2571650282dac79c5032f2"
+  },
+  "warehouseId": "WH-01",
+  "name": "Main Warehouse",
+  "location": {
+    "city": "Lahore",
+    "country": "Pakistan"
+  },
+  "manager": "Ali Ahmed",
+  "isActive": true
+},
+{
+  "_id": {
+    "$oid": "6b2573f70282dac79c5032f4"
+  },
+  "warehouseId": "WH-02",
+  "name": "North Warehouse",
+  "location": {
+    "city": "Islamabad",
+    "country": "Pakistan"
+  },
+  "manager": "Sara Khan",
+  "isActive": true
+}]

@@ -1,0 +1,39 @@
+[{
+  "_id": {
+    "$oid": "6b256ce50282dac79c5032ea"
+  },
+  "name": "Mechanical Keyboard Pro",
+  "SKU": "MK-102",
+  "categoryId": "CAT-02",
+  "description": "Updated professional mechanical keyboard",
+  "price": 5000,
+  "isActive": true,
+  "createdAt": {
+    "$date": "2026-12-18T11:00:00.000Z"
+  }
+},
+{
+  "_id": {
+    "$oid": "6b2585d70282dac79c50333f"
+  },
+  "name": "USB Headset",
+  "SKU": "UH-103",
+  "categoryId": "CAT-01",
+  "description": "USB wired headset",
+  "price": 2500,
+  "isActive": true
+},
+{
+  "_id": {
+    "$oid": "6b268d366575c96f0af09c68"
+  },
+  "name": "Wireless Mouse",
+  "SKU": "WM-101",
+  "categoryId": "CAT-01",
+  "price": 1500,
+  "description": "Wireless computer mouse",
+  "isActive": true,
+  "createdAt": {
+    "$date": "2026-12-19T13:57:10.807Z"
+  }
+}]

@@ -1,0 +1,46 @@
+[{
+  "_id": {
+    "$oid": "6b2576d50282dac79c503304"
+  },
+  "orderId": "ORD-1001",
+  "customerEmail": "ali@gmail.com",
+  "items": [
+    {
+      "productSKU": "WM-101",
+      "productName": "Wireless Mouse",
+      "quantity": 2,
+      "unitPrice": 1500
+    },
+    {
+      "productSKU": "MK-102",
+      "productName": "Mechanical Keyboard",
+      "quantity": 1,
+      "unitPrice": 4500
+    }
+  ],
+  "totalAmount": 7500,
+  "status": "confirmed",
+  "orderDate": {
+    "$date": "2026-12-18T12:00:00.000Z"
+  }
+},
+{
+  "_id": {
+    "$oid": "6b26ad6b6127e4d28e02adc3"
+  },
+  "orderId": "ORD-1003",
+  "customerEmail": "sara@gmail.com",
+  "items": [
+    {
+      "productSKU": "WM-101",
+      "productName": "Wireless Mouse",
+      "quantity": 2,
+      "unitPrice": 1500
+    }
+  ],
+  "totalAmount": 3000,
+  "status": "confirmed",
+  "orderDate": {
+    "$date": "2026-12-19T16:14:35.650Z"
+  }
+}]

@@ -1,0 +1,17 @@
+[{
+  "_id": {
+    "$oid": "6b2578860282dac79c50330a"
+  },
+  "shipmentId": "SHIP-1001",
+  "orderId": "ORD-1001",
+  "trackingNumber": "TRK-2026-001",
+  "carrier": "TCS",
+  "status": "shipped",
+  "shippingAddress": {
+    "city": "Lahore",
+    "country": "Pakistan"
+  },
+  "shippedDate": {
+    "$date": "2026-12-18T14:00:00.000Z"
+  }
+}]

@@ -1,0 +1,28 @@
+[{
+  "_id": {
+    "$oid": "6b2574c80282dac79c5032fc"
+  },
+  "supplierId": "SUP-01",
+  "name": "Tech Supplies Pakistan",
+  "email": "sales@techsupplies.com",
+  "phone": "03001234567",
+  "address": {
+    "city": "Lahore",
+    "country": "Pakistan"
+  },
+  "isActive": true
+},
+{
+  "_id": {
+    "$oid": "6b2574d30282dac79c5032fe"
+  },
+  "supplierId": "SUP-02",
+  "name": "Digital Products Hub",
+  "email": "info@digitalhub.com",
+  "phone": "03009876543",
+  "address": {
+    "city": "Islamabad",
+    "country": "Pakistan"
+  },
+  "isActive": true
+}]

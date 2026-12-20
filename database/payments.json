@@ -1,0 +1,14 @@
+[{
+  "_id": {
+    "$oid": "6b2578450282dac79c503307"
+  },
+  "paymentId": "PAY-1001",
+  "orderId": "ORD-1001",
+  "amount": 7500,
+  "paymentMethod": "card",
+  "paymentStatus": "completed",
+  "transactionId": "TXN-5001",
+  "paymentDate": {
+    "$date": "2026-12-18T12:30:00.000Z"
+  }
+}]

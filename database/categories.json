@@ -1,0 +1,18 @@
+[{
+  "_id": {
+    "$oid": "6b256d140282dac79c5032ed"
+  },
+  "categoryId": "CAT-01",
+  "categoryName": "Computer Accessories",
+  "description": "Mouse and computer accessories",
+  "isActive": true
+},
+{
+  "_id": {
+    "$oid": "6b256d210282dac79c5032ef"
+  },
+  "categoryId": "CAT-02",
+  "categoryName": "Keyboards",
+  "description": "Mechanical and wireless keyboards",
+  "isActive": true
+}]

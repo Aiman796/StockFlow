@@ -1,0 +1,19 @@
+[{
+  "_id": {
+    "$oid": "6b2578cf0282dac79c50330d"
+  },
+  "returnId": "RET-1001",
+  "orderId": "ORD-1001",
+  "items": [
+    {
+      "productSKU": "WM-101",
+      "quantity": 1,
+      "reason": "Defective product"
+    }
+  ],
+  "returnStatus": "requested",
+  "refundStatus": "pending",
+  "requestDate": {
+    "$date": "2026-12-18T15:00:00.000Z"
+  }
+}]

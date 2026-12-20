@@ -1,0 +1,51 @@
+[{
+  "_id": {
+    "$oid": "6b2576670282dac79c503301"
+  },
+  "poNumber": "PO-1001",
+  "supplierId": "SUP-01",
+  "warehouseId": "WH-01",
+  "items": [
+    {
+      "productSKU": "WM-101",
+      "quantity": 50,
+      "unitCost": 1000
+    },
+    {
+      "productSKU": "MK-102",
+      "quantity": 20,
+      "unitCost": 3000
+    }
+  ],
+  "totalAmount": 110000,
+  "status": "received",
+  "orderDate": {
+    "$date": "2026-12-18T10:00:00.000Z"
+  },
+  "receivedAt": {
+    "$date": "2026-12-19T18:00:14.576Z"
+  }
+},
+{
+  "_id": {
+    "$oid": "6b26c949fe0fa511c53bf08f"
+  },
+  "poNumber": "PO-1003",
+  "supplierId": "SUP-01",
+  "warehouseId": "WH-01",
+  "items": [
+    {
+      "productSKU": "UH-103",
+      "quantity": 3,
+      "unitCost": 2000
+    }
+  ],
+  "totalAmount": 6000,
+  "status": "received",
+  "orderDate": {
+    "$date": "2026-12-19T18:13:29.882Z"
+  },
+  "receivedAt": {
+    "$date": "2026-12-19T19:38:36.290Z"
+  }
+}]

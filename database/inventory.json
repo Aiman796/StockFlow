@@ -1,0 +1,52 @@
+[{
+  "_id": {
+    "$oid": "6b25743e0282dac79c5032f7"
+  },
+  "productSKU": "WM-101",
+  "warehouseId": "WH-01",
+  "quantity": 148,
+  "reservedQuantity": 10,
+  "reorderLevel": 20,
+  "updatedAt": {
+    "$date": "2026-12-19T18:00:14.586Z"
+  }
+},
+{
+  "_id": {
+    "$oid": "6b2574500282dac79c5032f9"
+  },
+  "productSKU": "MK-102",
+  "warehouseId": "WH-02",
+  "quantity": 50,
+  "reservedQuantity": 5,
+  "reorderLevel": 10,
+  "updatedAt": {
+    "$date": "2026-12-18T11:00:00.000Z"
+  }
+},
+{
+  "_id": {
+    "$oid": "6b26c62ecb4cab8374b43b7c"
+  },
+  "productSKU": "MK-102",
+  "warehouseId": "WH-01",
+  "quantity": 20,
+  "reservedQuantity": 0,
+  "reorderLevel": 10,
+  "updatedAt": {
+    "$date": "2026-12-19T18:00:14.593Z"
+  }
+},
+{
+  "_id": {
+    "$oid": "6b26dd3c3326c281da3ea1e2"
+  },
+  "productSKU": "UH-103",
+  "warehouseId": "WH-01",
+  "quantity": 3,
+  "reservedQuantity": 0,
+  "reorderLevel": 10,
+  "updatedAt": {
+    "$date": "2026-12-19T19:38:36.338Z"
+  }
+}]
