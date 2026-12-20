@@ -1,5 +1,11 @@
+
 const express = require("express");
 const router = express.Router();
+const bcrypt = require("bcryptjs");
+const jwt = require("jsonwebtoken");
+
+const authMiddleware = require("../middleware/authMiddleware");
+const adminMiddleware = require("../middleware/adminMiddleware");
 
 let db;
 
@@ -7,8 +13,77 @@ const setDB = (database) => {
     db = database;
 };
 
-// GET ALL USERS
-router.get("/", async (req, res) => {
+// USER LOGIN
+router.post("/login", async (req, res) => {
+    try {
+        const { email, password } = req.body;
+
+        if (
+            typeof email !== "string" ||
+            typeof password !== "string" ||
+            !email.trim() ||
+            !password
+        ) {
+            return res.status(400).json({
+                message: "Email and password are required"
+            });
+        }
+
+        if (!process.env.JWT_SECRET) {
+            return res.status(500).json({
+                message: "JWT configuration missing"
+            });
+        }
+
+        const user = await db.collection("users").findOne({
+            email: email.trim().toLowerCase(),
+            isActive: true
+        });
+
+        if (!user) {
+            return res.status(401).json({
+                message: "Invalid email or password"
+            });
+        }
+
+        const isMatch = await bcrypt.compare(
+            password,
+            user.passwordHash
+        );
+
+        if (!isMatch) {
+            return res.status(401).json({
+                message: "Invalid email or password"
+            });
+        }
+
+        const token = jwt.sign(
+            {
+                userId: user._id.toString(),
+                role: user.role
+            },
+            process.env.JWT_SECRET,
+            { expiresIn: "8h" }
+        );
+
+        const { passwordHash, ...safeUser } = user;
+
+        res.status(200).json({
+            message: "Login successful",
+            token,
+            user: safeUser
+        });
+
+    } catch (error) {
+        res.status(500).json({
+            message: "Login failed",
+            error: error.message
+        });
+    }
+});
+
+// GET ALL USERS - ADMIN ONLY
+router.get("/", authMiddleware, adminMiddleware, async (req, res) => {
     try {
         const users = await db.collection("users")
             .find({})
@@ -22,8 +97,8 @@ router.get("/", async (req, res) => {
     }
 });
 
-// GET USER BY ID
-router.get("/:id", async (req, res) => {
+// GET USER BY ID - AUTHENTICATED
+router.get("/:id", authMiddleware, async (req, res) => {
     try {
         const { ObjectId } = require("mongodb");
 
@@ -33,8 +108,21 @@ router.get("/:id", async (req, res) => {
             });
         }
 
+        const userId = new ObjectId(req.params.id);
+
+        // Users can only access their own record.
+        // Admins can access any user's record.
+        if (
+            req.user.role !== "admin" &&
+            req.user.userId !== req.params.id
+        ) {
+            return res.status(403).json({
+                message: "Access denied"
+            });
+        }
+
         const user = await db.collection("users").findOne(
-            { _id: new ObjectId(req.params.id) },
+            { _id: userId },
             { projection: { passwordHash: 0 } }
         );
 
@@ -51,8 +139,8 @@ router.get("/:id", async (req, res) => {
     }
 });
 
-// UPDATE USER
-router.put("/:id", async (req, res) => {
+// UPDATE USER - ADMIN ONLY
+router.put("/:id", authMiddleware, adminMiddleware, async (req, res) => {
     try {
         const { ObjectId } = require("mongodb");
         const { name, email, role, phone, isActive } = req.body;
@@ -71,7 +159,7 @@ router.put("/:id", async (req, res) => {
                     message: "Invalid name"
                 });
             }
-            updateData.name = name;
+            updateData.name = name.trim();
         }
 
         if (email !== undefined) {
@@ -81,8 +169,10 @@ router.put("/:id", async (req, res) => {
                 });
             }
 
+            const normalizedEmail = email.trim().toLowerCase();
+
             const existing = await db.collection("users").findOne({
-                email,
+                email: normalizedEmail,
                 _id: { $ne: new ObjectId(req.params.id) }
             });
 
@@ -92,7 +182,7 @@ router.put("/:id", async (req, res) => {
                 });
             }
 
-            updateData.email = email;
+            updateData.email = normalizedEmail;
         }
 
         if (role !== undefined) {
@@ -133,24 +223,26 @@ router.put("/:id", async (req, res) => {
     }
 });
 
-// CREATE USER
+// CREATE USER - CUSTOMER REGISTRATION ONLY
 router.post("/", async (req, res) => {
     try {
-        const { name, email, passwordHash, role, phone } = req.body;
+        const { name, email, password, phone } = req.body;
 
         if (
             typeof name !== "string" || !name.trim() ||
             typeof email !== "string" || !email.trim() ||
-            typeof passwordHash !== "string" || !passwordHash.trim() ||
-            !["customer", "admin"].includes(role)
+            typeof password !== "string" || password.length < 12
         ) {
             return res.status(400).json({
-                message: "Please provide valid user details"
+                message: "Please provide valid details. Password must be at least 12 characters."
             });
         }
 
-        const existing = await db.collection("users")
-            .findOne({ email });
+        const normalizedEmail = email.trim().toLowerCase();
+
+        const existing = await db.collection("users").findOne({
+            email: normalizedEmail
+        });
 
         if (existing) {
             return res.status(409).json({
@@ -158,11 +250,13 @@ router.post("/", async (req, res) => {
             });
         }
 
+        const passwordHash = await bcrypt.hash(password, 12);
+
         const result = await db.collection("users").insertOne({
-            name,
-            email,
+            name: name.trim(),
+            email: normalizedEmail,
             passwordHash,
-            role,
+            role: "customer",
             phone: phone || "",
             isActive: true,
             createdAt: new Date()
@@ -178,8 +272,8 @@ router.post("/", async (req, res) => {
     }
 });
 
-// DELETE USER
-router.delete("/:id", async (req, res) => {
+// DELETE USER - ADMIN ONLY
+router.delete("/:id", authMiddleware, adminMiddleware, async (req, res) => {
     try {
         const { ObjectId } = require("mongodb");
 

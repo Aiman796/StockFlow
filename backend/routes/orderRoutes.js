@@ -1,6 +1,8 @@
 
 const express = require("express");
 const router = express.Router();
+const authMiddleware = require("../middleware/authMiddleware");
+const { ObjectId } = require("mongodb");
 
 let db;
 
@@ -8,22 +10,55 @@ const setDB = (database) => {
     db = database;
 };
 
-// GET ALL ORDERS
-router.get("/", async (req, res) => {
+
+// GET ALL ORDERS (ADMIN) / MY ORDERS (CUSTOMER)
+router.get("/", authMiddleware, async (req, res) => {
     try {
+        let filter = {};
+
+        if (req.user.role === "customer") {
+            if (!ObjectId.isValid(req.user.userId)) {
+                return res.status(401).json({
+                    message: "Invalid customer account"
+                });
+            }
+
+            const user = await db.collection("users").findOne({
+                _id: new ObjectId(req.user.userId),
+                isActive: true
+            });
+
+            if (!user) {
+                return res.status(404).json({
+                    message: "Customer not found"
+                });
+            }
+
+            filter.customerEmail = user.email;
+
+        } else if (req.user.role !== "admin") {
+            return res.status(403).json({
+                message: "Access denied"
+            });
+        }
+
         const orders = await db.collection("orders")
-            .find({})
+            .find(filter)
+            .sort({ orderDate: -1 })
             .toArray();
 
         res.status(200).json(orders);
 
     } catch (error) {
-        res.status(500).json({ error: error.message });
+        res.status(500).json({
+            error: error.message
+        });
     }
 });
 
+
 // GET ORDER BY ORDER ID
-router.get("/:orderId", async (req, res) => {
+router.get("/:orderId", authMiddleware, async (req, res) => {
     try {
         const { orderId } = req.params;
 
@@ -36,17 +71,49 @@ router.get("/:orderId", async (req, res) => {
             });
         }
 
+        if (req.user.role === "customer") {
+            if (!ObjectId.isValid(req.user.userId)) {
+                return res.status(401).json({
+                    message: "Invalid customer account"
+                });
+            }
+
+            const user = await db.collection("users").findOne({
+                _id: new ObjectId(req.user.userId),
+                isActive: true
+            });
+
+            if (!user || order.customerEmail !== user.email) {
+                return res.status(403).json({
+                    message: "You cannot access this order"
+                });
+            }
+
+        } else if (req.user.role !== "admin") {
+            return res.status(403).json({
+                message: "Access denied"
+            });
+        }
+
         res.status(200).json(order);
 
     } catch (error) {
-        res.status(500).json({ error: error.message });
+        res.status(500).json({
+            error: error.message
+        });
     }
 });
 
-
 // UPDATE ORDER
 
-router.put("/:orderId", async (req, res) => {
+router.put("/:orderId", authMiddleware, async (req, res) => {
+
+    if (req.user.role !== "admin") {
+        return res.status(403).json({
+            message: "Only admin can update orders"
+        });
+    }
+
     try {
         const { orderId } = req.params;
         const { customerEmail, items, status } = req.body;
@@ -88,18 +155,15 @@ router.put("/:orderId", async (req, res) => {
 
             for (const item of items) {
                 if (
-                    typeof item.productSKU !== "string" ||
-                    !item.productSKU.trim() ||
-                    !Number.isInteger(item.quantity) ||
-                    item.quantity <= 0 ||
-                    typeof item.unitPrice !== "number" ||
-                    !Number.isFinite(item.unitPrice) ||
-                    item.unitPrice <= 0
-                ) {
-                    return res.status(400).json({
-                        message: "Invalid order item details"
-                    });
-                }
+    typeof item.productSKU !== "string" ||
+    !item.productSKU.trim() ||
+    !Number.isInteger(item.quantity) ||
+    item.quantity <= 0
+) {
+    return res.status(400).json({
+        message: "Invalid order item details"
+    });
+}
 
                 const product = await db.collection("products")
                     .findOne({ SKU: item.productSKU });
@@ -114,7 +178,7 @@ router.put("/:orderId", async (req, res) => {
                     productSKU: item.productSKU,
                     productName: product.name,
                     quantity: item.quantity,
-                    unitPrice: item.unitPrice
+                    unitPrice: Number(product.price)
                 });
             }
 
@@ -255,55 +319,55 @@ router.put("/:orderId", async (req, res) => {
 });
 
 // CREATE ORDER
-router.post("/", async (req, res) => {
+
+router.post("/", authMiddleware, async (req, res) => {
     try {
-        const { orderId, customerEmail, items } = req.body;
+        if (req.user.role !== "customer") {
+            return res.status(403).json({
+                message: "Only customers can place orders"
+            });
+        }
 
-        if (
-            typeof orderId !== "string" || !orderId.trim() ||
-            typeof customerEmail !== "string" || !customerEmail.trim() ||
-            !Array.isArray(items) || items.length === 0
-        ) {
+        const { items } = req.body;
+
+        if (!Array.isArray(items) || items.length === 0) {
             return res.status(400).json({
-                message: "Please provide valid order details"
+                message: "Please provide order items"
             });
         }
 
-        for (const item of items) {
-            if (
-                typeof item.productSKU !== "string" ||
-                !item.productSKU.trim() ||
-                !Number.isInteger(item.quantity) || item.quantity <= 0 ||
-                typeof item.unitPrice !== "number" ||
-                !Number.isFinite(item.unitPrice) || item.unitPrice <= 0
-            ) {
-                return res.status(400).json({
-                    message: "Invalid order item details"
-                });
-            }
-        }
-
-        const existing = await db.collection("orders")
-            .findOne({ orderId });
-
-        if (existing) {
-            return res.status(409).json({
-                message: "Order ID already exists"
+        // Identify customer from verified login token
+        if (!ObjectId.isValid(req.user.userId)) {
+            return res.status(401).json({
+                message: "Invalid customer account"
             });
         }
 
-        const user = await db.collection("users")
-            .findOne({ email: customerEmail });
+        const user = await db.collection("users").findOne({
+            _id: new ObjectId(req.user.userId),
+            isActive: true
+        });
 
         if (!user) {
             return res.status(404).json({
-                message: "Customer not found"
+                message: "Customer not found or inactive"
             });
         }
 
         const orderItems = [];
 
         for (const item of items) {
+            if (
+                typeof item.productSKU !== "string" ||
+                !item.productSKU.trim() ||
+                !Number.isInteger(item.quantity) ||
+                item.quantity <= 0
+            ) {
+                return res.status(400).json({
+                    message: "Invalid order item details"
+                });
+            }
+
             const product = await db.collection("products")
                 .findOne({ SKU: item.productSKU });
 
@@ -313,22 +377,33 @@ router.post("/", async (req, res) => {
                 });
             }
 
+            const unitPrice = Number(product.price);
+
+            if (!Number.isFinite(unitPrice) || unitPrice <= 0) {
+                return res.status(400).json({
+                    message: `Invalid price for ${item.productSKU}`
+                });
+            }
+
             orderItems.push({
-                productSKU: item.productSKU,
+                productSKU: product.SKU,
                 productName: product.name,
                 quantity: item.quantity,
-                unitPrice: item.unitPrice
+                unitPrice
             });
         }
 
         const totalAmount = orderItems.reduce(
-            (total, item) => total + item.quantity * item.unitPrice,
+            (total, item) =>
+                total + item.quantity * item.unitPrice,
             0
         );
 
+        const orderId = `ORD-${Date.now()}`;
+
         const result = await db.collection("orders").insertOne({
             orderId,
-            customerEmail,
+            customerEmail: user.email,
             items: orderItems,
             totalAmount,
             status: "pending",
@@ -337,17 +412,26 @@ router.post("/", async (req, res) => {
 
         res.status(201).json({
             message: "Order created successfully",
+            orderId,
             totalAmount,
             insertedId: result.insertedId
         });
 
     } catch (error) {
-        res.status(500).json({ error: error.message });
+        res.status(500).json({
+            error: error.message
+        });
     }
 });
 
+
 // DELETE ORDER
-router.delete("/:orderId", async (req, res) => {
+router.delete("/:orderId", authMiddleware, async (req, res) => { 
+    if (req.user.role !== "admin") {
+        return res.status(403).json({
+            message: "Only admin can delete orders"
+        });
+    }
     try {
         const { orderId } = req.params;
 
@@ -364,8 +448,10 @@ router.delete("/:orderId", async (req, res) => {
             message: "Order deleted successfully"
         });
 
-    } catch (error) {
-        res.status(500).json({ error: error.message });
+      } catch (error) {
+        res.status(500).json({
+            error: error.message
+        });
     }
 });
 

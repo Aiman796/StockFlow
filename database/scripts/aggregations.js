@@ -1,15 +1,32 @@
 use("StockFlowDB");
 
+
 // 1. Products grouped by category
 print("Products by Category:");
+
 db.products.aggregate([
     {
+        $lookup: {
+            from: "categories",
+            localField: "categoryId",
+            foreignField: "categoryId",
+            as: "categoryDetails"
+        }
+    },
+    {
+        $unwind: {
+            path: "$categoryDetails",
+            preserveNullAndEmptyArrays: true
+        }
+    },
+    {
         $group: {
-            _id: "$categoryName",
+            _id: "$categoryDetails.categoryName",
             totalProducts: { $sum: 1 }
         }
     }
 ]).forEach(printjson);
+
 
 // 2. Total stock by warehouse
 print("Stock by Warehouse:");

@@ -1,6 +1,8 @@
 
 const express = require("express");
 const router = express.Router();
+const authMiddleware = require("../middleware/authMiddleware");
+const { ObjectId } = require("mongodb");
 
 let db;
 
@@ -8,21 +10,61 @@ const setDB = (database) => {
     db = database;
 };
 
-// GET ALL RETURNS
-router.get("/", async (req, res) => {
+// GET ALL RETURNS (ADMIN) / MY RETURNS (CUSTOMER)
+router.get("/", authMiddleware, async (req, res) => {
     try {
+        let filter = {};
+
+        if (req.user.role === "customer") {
+            if (!ObjectId.isValid(req.user.userId)) {
+                return res.status(401).json({
+                    message: "Invalid customer account"
+                });
+            }
+
+            const user = await db.collection("users").findOne({
+                _id: new ObjectId(req.user.userId),
+                isActive: true
+            });
+
+            if (!user) {
+                return res.status(404).json({
+                    message: "Customer not found"
+                });
+            }
+
+            const orders = await db.collection("orders")
+                .find({ customerEmail: user.email })
+                .project({ orderId: 1 })
+                .toArray();
+
+            const orderIds = orders.map(order => order.orderId);
+
+            filter.orderId = { $in: orderIds };
+
+        } else if (req.user.role !== "admin") {
+            return res.status(403).json({
+                message: "Access denied"
+            });
+        }
+
         const returns = await db.collection("returns")
-            .find({})
+            .find(filter)
+            .sort({ createdAt: -1 })
             .toArray();
 
         res.status(200).json(returns);
+
     } catch (error) {
-        res.status(500).json({ error: error.message });
+        res.status(500).json({
+            error: error.message
+        });
     }
 });
 
+
 // GET RETURN BY ID
-router.get("/:returnId", async (req, res) => {
+router.get("/:returnId", authMiddleware, async (req, res) => {
     try {
         const returnData = await db.collection("returns")
             .findOne({ returnId: req.params.returnId });
@@ -33,93 +75,168 @@ router.get("/:returnId", async (req, res) => {
             });
         }
 
+        if (req.user.role === "customer") {
+            if (!ObjectId.isValid(req.user.userId)) {
+                return res.status(401).json({
+                    message: "Invalid customer account"
+                });
+            }
+
+            const user = await db.collection("users").findOne({
+                _id: new ObjectId(req.user.userId),
+                isActive: true
+            });
+
+            const order = await db.collection("orders").findOne({
+                orderId: returnData.orderId
+            });
+
+            if (
+                !user ||
+                !order ||
+                order.customerEmail !== user.email
+            ) {
+                return res.status(403).json({
+                    message: "You cannot access this return"
+                });
+            }
+
+        } else if (req.user.role !== "admin") {
+            return res.status(403).json({
+                message: "Access denied"
+            });
+        }
+
         res.status(200).json(returnData);
+
     } catch (error) {
-        res.status(500).json({ error: error.message });
+        res.status(500).json({
+            error: error.message
+        });
     }
 });
 
-// CREATE RETURN
-router.post("/", async (req, res) => {
+
+// CREATE RETURN (CUSTOMER)
+router.post("/", authMiddleware, async (req, res) => {
     try {
-        const {
-            returnId,
-            orderId,
-            items,
-            returnStatus,
-            refundStatus
-        } = req.body;
+        if (req.user.role !== "customer") {
+            return res.status(403).json({
+                message: "Only customers can request returns"
+            });
+        }
+
+        const { orderId, items } = req.body;
 
         if (
-            typeof returnId !== "string" || !returnId.trim() ||
-            typeof orderId !== "string" || !orderId.trim() ||
-            !Array.isArray(items) || items.length === 0
+            typeof orderId !== "string" ||
+            !orderId.trim() ||
+            !Array.isArray(items) ||
+            items.length === 0
         ) {
             return res.status(400).json({
                 message: "Please provide valid return details"
             });
         }
 
-        const existing = await db.collection("returns")
-            .findOne({ returnId });
-
-        if (existing) {
-            return res.status(409).json({
-                message: "Return ID already exists"
+        if (!ObjectId.isValid(req.user.userId)) {
+            return res.status(401).json({
+                message: "Invalid customer account"
             });
         }
 
-        const order = await db.collection("orders")
-            .findOne({ orderId });
+        const user = await db.collection("users").findOne({
+            _id: new ObjectId(req.user.userId),
+            isActive: true
+        });
+
+        if (!user) {
+            return res.status(404).json({
+                message: "Customer not found"
+            });
+        }
+
+        const order = await db.collection("orders").findOne({
+            orderId,
+            customerEmail: user.email
+        });
 
         if (!order) {
             return res.status(404).json({
-                message: "Order not found"
+                message: "Your order was not found"
             });
         }
 
-        const allowedReturnStatuses = [
-            "requested", "approved", "rejected", "completed"
-        ];
-
-        const allowedRefundStatuses = [
-            "pending", "processing", "completed", "rejected"
-        ];
-
-        const finalReturnStatus = returnStatus || "requested";
-        const finalRefundStatus = refundStatus || "pending";
-
-        if (
-            !allowedReturnStatuses.includes(finalReturnStatus) ||
-            !allowedRefundStatuses.includes(finalRefundStatus)
-        ) {
+        if (order.status !== "delivered") {
             return res.status(400).json({
-                message: "Invalid return or refund status"
+                message: "Only delivered orders can be returned"
             });
         }
+
+        const returnItems = [];
+
+        for (const item of items) {
+            if (
+                typeof item.productSKU !== "string" ||
+                !Number.isInteger(item.quantity) ||
+                item.quantity <= 0
+            ) {
+                return res.status(400).json({
+                    message: "Invalid return item details"
+                });
+            }
+
+            const orderedItem = order.items.find(
+                orderItem => orderItem.productSKU === item.productSKU
+            );
+
+            if (!orderedItem || item.quantity > orderedItem.quantity) {
+                return res.status(400).json({
+                    message: `Invalid return quantity for ${item.productSKU}`
+                });
+            }
+
+            returnItems.push({
+                productSKU: orderedItem.productSKU,
+                productName: orderedItem.productName,
+                quantity: item.quantity
+            });
+        }
+
+        const returnId = `RET-${Date.now()}`;
 
         const result = await db.collection("returns").insertOne({
             returnId,
             orderId,
-            items,
-            returnStatus: finalReturnStatus,
-            refundStatus: finalRefundStatus,
+            items: returnItems,
+            returnStatus: "requested",
+            refundStatus: "pending",
             createdAt: new Date()
         });
 
         res.status(201).json({
-            message: "Return created successfully",
+            message: "Return request submitted successfully",
+            returnId,
             insertedId: result.insertedId
         });
 
     } catch (error) {
-        res.status(500).json({ error: error.message });
+        res.status(500).json({
+            error: error.message
+        });
     }
 });
 
-// UPDATE RETURN
-router.put("/:returnId", async (req, res) => {
+
+// UPDATE RETURN (ADMIN ONLY)
+router.put("/:returnId", authMiddleware, async (req, res) => {
     try {
+        if (req.user.role !== "admin") {
+            return res.status(403).json({
+                message: "Only admin can update returns"
+            });
+        }
+
         const { returnStatus, refundStatus } = req.body;
 
         const updateData = {};
@@ -132,6 +249,7 @@ router.put("/:returnId", async (req, res) => {
                     message: "Invalid return status"
                 });
             }
+
             updateData.returnStatus = returnStatus;
         }
 
@@ -143,6 +261,7 @@ router.put("/:returnId", async (req, res) => {
                     message: "Invalid refund status"
                 });
             }
+
             updateData.refundStatus = refundStatus;
         }
 
@@ -168,13 +287,22 @@ router.put("/:returnId", async (req, res) => {
         });
 
     } catch (error) {
-        res.status(500).json({ error: error.message });
+        res.status(500).json({
+            error: error.message
+        });
     }
 });
 
-// DELETE RETURN
-router.delete("/:returnId", async (req, res) => {
+
+// DELETE RETURN (ADMIN ONLY)
+router.delete("/:returnId", authMiddleware, async (req, res) => {
     try {
+        if (req.user.role !== "admin") {
+            return res.status(403).json({
+                message: "Only admin can delete returns"
+            });
+        }
+
         const result = await db.collection("returns").deleteOne({
             returnId: req.params.returnId
         });
@@ -190,7 +318,9 @@ router.delete("/:returnId", async (req, res) => {
         });
 
     } catch (error) {
-        res.status(500).json({ error: error.message });
+        res.status(500).json({
+            error: error.message
+        });
     }
 });
 

@@ -20,6 +20,8 @@ const { router: paymentRoutes, setDB: setPaymentDB } = require("./routes/payment
 const shipmentRoutes = require("./routes/shipmentRoutes");
 const returnRoutes = require("./routes/returnRoutes");
 const stockMovementRoutes = require("./routes/stockMovementRoutes");
+const { router: analyticsRoutes, setDB: setAnalyticsDB } =
+    require("./routes/analyticsRoutes");
 
 app.use(cors());
 app.use(express.json());
@@ -35,6 +37,7 @@ app.use("/api/payments", paymentRoutes);
 app.use("/api/shipments", shipmentRoutes.router);
 app.use("/api/returns", returnRoutes.router);
 app.use("/api/stock-movements", stockMovementRoutes.router);
+app.use("/api/analytics", analyticsRoutes);
 
 let db;
 
@@ -76,6 +79,7 @@ async function startServer() {
         shipmentRoutes.setDB(db);
         returnRoutes.setDB(db);
         stockMovementRoutes.setDB(db);
+        setAnalyticsDB(db);
 
         const PORT = process.env.PORT || 5000;
 

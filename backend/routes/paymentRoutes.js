@@ -1,6 +1,8 @@
 
 const express = require("express");
 const router = express.Router();
+const authMiddleware = require("../middleware/authMiddleware");
+const { ObjectId } = require("mongodb");
 
 let db;
 
@@ -8,21 +10,61 @@ const setDB = (database) => {
     db = database;
 };
 
-// GET ALL PAYMENTS
-router.get("/", async (req, res) => {
+// GET ALL PAYMENTS (ADMIN) / MY PAYMENTS (CUSTOMER)
+router.get("/", authMiddleware, async (req, res) => {
     try {
-        const payments = await db.collection("payments")
+        let payments = await db.collection("payments")
             .find({})
+            .sort({ paymentDate: -1 })
             .toArray();
+
+        if (req.user.role === "customer") {
+            if (!ObjectId.isValid(req.user.userId)) {
+                return res.status(401).json({
+                    message: "Invalid customer account"
+                });
+            }
+
+            const user = await db.collection("users").findOne({
+                _id: new ObjectId(req.user.userId),
+                isActive: true
+            });
+
+            if (!user) {
+                return res.status(404).json({
+                    message: "Customer not found"
+                });
+            }
+
+            const orders = await db.collection("orders")
+                .find({ customerEmail: user.email })
+                .project({ orderId: 1 })
+                .toArray();
+
+            const customerOrderIds = orders.map(order => order.orderId);
+
+            payments = payments.filter(payment =>
+                customerOrderIds.includes(payment.orderId)
+            );
+
+        } else if (req.user.role !== "admin") {
+            return res.status(403).json({
+                message: "Access denied"
+            });
+        }
 
         res.status(200).json(payments);
 
     } catch (error) {
-        res.status(500).json({ error: error.message });
+        res.status(500).json({
+            error: error.message
+        });
     }
 });
 
-router.get("/:paymentId", async (req, res) => {
+
+// GET PAYMENT BY ID
+router.get("/:paymentId", authMiddleware, async (req, res) => {
     try {
         const payment = await db.collection("payments").findOne({
             paymentId: req.params.paymentId
@@ -34,18 +76,156 @@ router.get("/:paymentId", async (req, res) => {
             });
         }
 
+        if (req.user.role === "customer") {
+            if (!ObjectId.isValid(req.user.userId)) {
+                return res.status(401).json({
+                    message: "Invalid customer account"
+                });
+            }
+
+            const user = await db.collection("users").findOne({
+                _id: new ObjectId(req.user.userId),
+                isActive: true
+            });
+
+            const order = await db.collection("orders").findOne({
+                orderId: payment.orderId
+            });
+
+            if (
+                !user ||
+                !order ||
+                order.customerEmail !== user.email
+            ) {
+                return res.status(403).json({
+                    message: "You cannot access this payment"
+                });
+            }
+
+        } else if (req.user.role !== "admin") {
+            return res.status(403).json({
+                message: "Access denied"
+            });
+        }
+
         res.status(200).json(payment);
 
     } catch (error) {
         res.status(500).json({
-            message: error.message
+            error: error.message
         });
     }
 });
 
-// UPDATE PAYMENT
-router.put("/:paymentId", async (req, res) => {
+
+// CREATE PAYMENT (CUSTOMER)
+router.post("/", authMiddleware, async (req, res) => {
     try {
+        if (req.user.role !== "customer") {
+            return res.status(403).json({
+                message: "Only customers can create payments"
+            });
+        }
+
+        const { orderId, paymentMethod } = req.body;
+
+        if (
+            typeof orderId !== "string" ||
+            !orderId.trim() ||
+            !["card", "cash", "bank_transfer"].includes(paymentMethod)
+        ) {
+            return res.status(400).json({
+                message: "Please provide valid payment details"
+            });
+        }
+
+        if (!ObjectId.isValid(req.user.userId)) {
+            return res.status(401).json({
+                message: "Invalid customer account"
+            });
+        }
+
+        const user = await db.collection("users").findOne({
+            _id: new ObjectId(req.user.userId),
+            isActive: true
+        });
+
+        if (!user) {
+            return res.status(404).json({
+                message: "Customer not found"
+            });
+        }
+
+        const order = await db.collection("orders").findOne({
+            orderId,
+            customerEmail: user.email
+        });
+
+        if (!order) {
+            return res.status(404).json({
+                message: "Your order was not found"
+            });
+        }
+
+        if (
+            typeof order.totalAmount !== "number" ||
+            !Number.isFinite(order.totalAmount) ||
+            order.totalAmount <= 0
+        ) {
+            return res.status(400).json({
+                message: "Invalid order amount"
+            });
+        }
+
+        const existingPayment = await db.collection("payments")
+            .findOne({
+                orderId,
+                paymentStatus: "completed"
+            });
+
+        if (existingPayment) {
+            return res.status(409).json({
+                message: "This order has already been paid"
+            });
+        }
+
+        const paymentId = `PAY-${Date.now()}`;
+
+        const result = await db.collection("payments").insertOne({
+            paymentId,
+            orderId,
+            amount: order.totalAmount,
+            paymentMethod,
+            paymentStatus: "pending",
+            transactionId: "",
+            paymentDate: new Date()
+        });
+
+        res.status(201).json({
+            message: "Payment record created successfully",
+            paymentId,
+            amount: order.totalAmount,
+            paymentStatus: "pending",
+            insertedId: result.insertedId
+        });
+
+    } catch (error) {
+        res.status(500).json({
+            error: error.message
+        });
+    }
+});
+
+
+// UPDATE PAYMENT (ADMIN ONLY)
+router.put("/:paymentId", authMiddleware, async (req, res) => {
+    try {
+        if (req.user.role !== "admin") {
+            return res.status(403).json({
+                message: "Only admin can update payments"
+            });
+        }
+
         const { paymentStatus, transactionId } = req.body;
 
         const allowedStatuses = [
@@ -56,7 +236,7 @@ router.put("/:paymentId", async (req, res) => {
         ];
 
         if (
-            paymentStatus &&
+            paymentStatus !== undefined &&
             !allowedStatuses.includes(paymentStatus)
         ) {
             return res.status(400).json({
@@ -66,7 +246,7 @@ router.put("/:paymentId", async (req, res) => {
 
         const updateData = {};
 
-        if (paymentStatus) {
+        if (paymentStatus !== undefined) {
             updateData.paymentStatus = paymentStatus;
         }
 
@@ -102,83 +282,16 @@ router.put("/:paymentId", async (req, res) => {
     }
 });
 
-// CREATE PAYMENT
-router.post("/", async (req, res) => {
+
+// DELETE PAYMENT (ADMIN ONLY)
+router.delete("/:paymentId", authMiddleware, async (req, res) => {
     try {
-        const {
-            paymentId,
-            orderId,
-            amount,
-            paymentMethod,
-            paymentStatus,
-            transactionId
-        } = req.body;
-
-        if (
-            typeof paymentId !== "string" || !paymentId.trim() ||
-            typeof orderId !== "string" || !orderId.trim() ||
-            typeof amount !== "number" ||
-            !Number.isFinite(amount) || amount <= 0 ||
-            !["card", "cash", "bank_transfer"].includes(paymentMethod)
-        ) {
-            return res.status(400).json({
-                message: "Please provide valid payment details"
+        if (req.user.role !== "admin") {
+            return res.status(403).json({
+                message: "Only admin can delete payments"
             });
         }
 
-        const existing = await db.collection("payments")
-            .findOne({ paymentId });
-
-        if (existing) {
-            return res.status(409).json({
-                message: "Payment ID already exists"
-            });
-        }
-
-        const order = await db.collection("orders")
-            .findOne({ orderId });
-
-        if (!order) {
-            return res.status(404).json({
-                message: "Order not found"
-            });
-        }
-
-        const allowedStatuses = [
-            "pending", "completed", "failed", "refunded"
-        ];
-
-        const finalStatus = paymentStatus || "pending";
-
-        if (!allowedStatuses.includes(finalStatus)) {
-            return res.status(400).json({
-                message: "Invalid payment status"
-            });
-        }
-
-        const result = await db.collection("payments").insertOne({
-            paymentId,
-            orderId,
-            amount,
-            paymentMethod,
-            paymentStatus: finalStatus,
-            transactionId: transactionId || "",
-            paymentDate: new Date()
-        });
-
-        res.status(201).json({
-            message: "Payment created successfully",
-            insertedId: result.insertedId
-        });
-
-    } catch (error) {
-        res.status(500).json({ error: error.message });
-    }
-});
-
-// DELETE PAYMENT
-router.delete("/:paymentId", async (req, res) => {
-    try {
         const result = await db.collection("payments").deleteOne({
             paymentId: req.params.paymentId
         });
